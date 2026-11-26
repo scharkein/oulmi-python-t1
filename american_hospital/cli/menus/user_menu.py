@@ -1,4 +1,4 @@
-from users import create_user, list_users, search_user, update_user, delete_user
+from users import create_user, list_users, search_users, update_user, delete_user
 from security.roles import has_permission
 from config.settings import ROLES, SITES
 from cli.prompts import ask_text, ask_choice, ask_confirm
@@ -20,7 +20,7 @@ def _create(admin: dict) -> None:
         print_error("Vous n'avez pas le droit de créer cet utilisateur.")
         return
     try:
-        user, plain_password = create_user(prenom, nom, role, site)
+        user, plain_password = create_user(prenom, nom, role, site, admin)
     except ValueError as e:
         print_error(str(e))
         return
@@ -29,11 +29,11 @@ def _create(admin: dict) -> None:
     print_info(f"Mot de passe temporaire (affiché une seule fois) : {plain_password}")
 
 def _list(admin: dict) -> None:
-    print_users_table(list_users(site=_scope_site(admin)))
+    print_users_table(list_users(site=_scope_site(admin), actor=admin))
 
 def _search(admin: dict) -> None:
     term = ask_text("Recherche (login, nom ou prénom)")
-    results = search_user(term)
+    results = search_users(term, actor=admin)
     scope = _scope_site(admin)
     if scope:
         results = [u for u in results if u["site"] == scope]
@@ -41,7 +41,7 @@ def _search(admin: dict) -> None:
 
 def _pick_user(admin: dict, action: str) -> dict | None:
     """Affiche les users visibles et demande un id valide."""
-    visible = list_users(site=_scope_site(admin))
+    visible = list_users(site=_scope_site(admin), actor=admin)
     print_users_table(visible)
     if not visible:
         return None
@@ -80,7 +80,7 @@ def _update(admin: dict) -> None:
         print_info("Rien à modifier.")
         return
     try:
-        update_user(target["id"], fields)
+        update_user(target["login"], fields, admin)
         print_success("Utilisateur modifié.")
     except ValueError as e:
         print_error(str(e))
@@ -93,7 +93,7 @@ def _delete(admin: dict) -> None:
         print_error("Vous ne pouvez pas vous supprimer vous-même.")
         return
     if ask_confirm(f"Supprimer définitivement {target['login']} ?"):
-        delete_user(target["id"])
+        delete_user(target["login"], admin)
         print_success("Utilisateur supprimé.")
 
 ACTIONS = {
