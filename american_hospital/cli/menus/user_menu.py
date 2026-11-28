@@ -1,6 +1,6 @@
 from users import create_user, list_users, search_user, update_user, delete_user
-from security.roles import has_permission
-from config.settings import ROLES, SITES
+from security.roles import has_permission, allowed_roles, allowed_sites
+from auth import reset_password, unlock_user
 from cli.prompts import ask_text, ask_choice, ask_confirm
 from cli.display import (
     print_title, print_success, print_error, print_info, print_users_table,
@@ -13,8 +13,8 @@ def _scope_site(admin: dict) -> str | None:
 def _create(admin: dict) -> None:
     prenom = ask_text("Prénom")
     nom = ask_text("Nom")
-    role = ask_choice("Rôle :", ROLES)
-    site = admin["site"] if _scope_site(admin) else ask_choice("Site :", SITES)
+    role = ask_choice("Rôle :", allowed_roles(admin))
+    site = admin["site"] if _scope_site(admin) else ask_choice("Site :", allowed_sites(admin))
 
     if not has_permission(admin, "create", site):
         print_error("Vous n'avez pas le droit de créer cet utilisateur.")
@@ -53,7 +53,7 @@ def _pick_user(admin: dict, action: str) -> dict | None:
     if target is None:
         print_error("ID introuvable dans votre périmètre.")
         return None
-    if not has_permission(admin, action, target["site"]):
+    if not has_permission(admin, action, target["site"], target["role"]):
         print_error("Droits insuffisants.")
         return None
     return target
@@ -72,9 +72,9 @@ def _update(admin: dict) -> None:
     if nom:
         fields["nom"] = nom
     if ask_confirm(f"Changer le rôle (actuel : {target['role']}) ?"):
-        fields["role"] = ask_choice("Nouveau rôle :", ROLES)
+        fields["role"] = ask_choice("Nouveau rôle :", allowed_roles(admin))
     if ask_confirm(f"Changer le site (actuel : {target['site']}) ?"):
-        fields["site"] = ask_choice("Nouveau site :", SITES)
+        fields["site"] = ask_choice("Nouveau site :", allowed_sites(admin))
 
     if not fields:
         print_info("Rien à modifier.")
@@ -96,12 +96,29 @@ def _delete(admin: dict) -> None:
         delete_user(target["id"])
         print_success("Utilisateur supprimé.")
 
+def _reset_password(admin: dict) -> None:
+    target = _pick_user(admin, "update")
+    if not target:
+        return
+    nouveau = reset_password(target["id"])
+    print_success("Mot de passe réinitialisé.")
+    print_info(f"Nouveau mot de passe temporaire : {nouveau}")
+
+def _unlock(admin: dict) -> None:
+    target = _pick_user(admin, "update")
+    if not target:
+        return
+    unlock_user(target["id"])
+    print_success("Compte débloqué.")
+
 ACTIONS = {
     "1": ("Créer un utilisateur", _create),
     "2": ("Lister les utilisateurs", _list),
     "3": ("Rechercher un utilisateur", _search),
     "4": ("Modifier un utilisateur", _update),
     "5": ("Supprimer un utilisateur", _delete),
+    "6": ("Réinitialiser un mot de passe", _reset_password),
+    "7": ("Débloquer un compte", _unlock),
 }
 
 def user_menu(admin: dict) -> None:

@@ -1,8 +1,10 @@
 from cli.menus import login_menu, main_menu
 from cli.display import print_info, print_error
+from auth import init_super_admin
 
 def main() -> None:
     try:
+        init_super_admin()
         while True:
             admin = login_menu()
             if admin is None:
