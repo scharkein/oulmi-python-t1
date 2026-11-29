@@ -1,7 +1,8 @@
 from config.settings import SITES
 
+ACTIONS = ("view", "create", "update", "delete")
+
 def allowed_roles(admin):
-    # seul le super admin (Paris) peut créer des admins
     if admin["role"] == "super_admin":
         return ("admin", "user")
     return ("user",)
@@ -11,14 +12,17 @@ def allowed_sites(admin):
         return SITES
     return (admin["site"],)
 
-def has_permission(admin, action, site, target_role=None):
-    if admin["role"] == "super_admin":
+def has_permission(actor, action, target):
+    if actor is None or action not in ACTIONS:
+        return False
+    if action == "create" and target["role"] == "super_admin":
+        return False
+    if actor["role"] == "super_admin":
         return True
-    if admin["role"] != "admin":
+    if actor["role"] != "admin":
         return False
-    if site != admin["site"]:
+    if target["site"] != actor["site"]:
         return False
-    # un admin régional ne touche qu'aux simples users
-    if target_role is not None and target_role != "user":
-        return False
-    return action in ("create", "update", "delete")
+    if action == "view":
+        return True
+    return target["role"] == "user"
